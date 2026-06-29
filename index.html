@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수식 변환기 · LaTeX Editor</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$']],
+    packages: { '[+]': ['ams', 'color', 'boldsymbol', 'cancel'] }
+  },
+  svg: { fontCache: 'local', scale: 1.1 },
+  startup: { typeset: false }
+};
+</script>
+<script id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js"></script>
+
+<style>
+  :root{
+    --bg:#eef1f5;
+    --grid:#dce2ec;
+    --surface:#ffffff;
+    --ink:#1b2330;
+    --muted:#646f7e;
+    --line:#e3e8f0;
+    --accent:#3b5bdb;
+    --accent-weak:#eaf0ff;
+    --accent-ink:#27409e;
+    --ok:#2f9e44;
+    --danger:#e03131;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(20,30,48,.04),0 8px 24px rgba(20,30,48,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      linear-gradient(var(--grid) 1px,transparent 1px) 0 0/26px 26px,
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/26px 26px,
+      var(--bg);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .wrap{max-width:1160px;margin:0 auto;padding:28px 22px 64px}
+
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+  header .mark{
+    font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:.5px;
+    color:var(--accent-ink);background:var(--accent-weak);
+    padding:4px 9px;border-radius:6px;
+  }
+  header h1{font-size:21px;font-weight:800;margin:0;letter-spacing:-.01em}
+  header p{margin:0;color:var(--muted);font-size:13.5px}
+
+  /* ── toolbar ── */
+  .toolbar{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden;
+  }
+  .tabs{display:flex;gap:2px;padding:8px 8px 0;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .tab{
+    appearance:none;border:0;background:transparent;cursor:pointer;
+    font-family:inherit;font-size:13px;font-weight:600;color:var(--muted);
+    padding:9px 13px;border-radius:8px 8px 0 0;position:relative;top:1px;
+  }
+  .tab:hover{color:var(--ink);background:#f6f8fb}
+  .tab[aria-selected="true"]{color:var(--accent-ink);background:var(--accent-weak)}
+  .tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  .palette{display:none;flex-wrap:wrap;gap:6px;padding:12px}
+  .palette.active{display:flex}
+  .sym{
+    appearance:none;cursor:pointer;
+    min-width:42px;height:40px;padding:0 9px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border:1px solid var(--line);background:#fff;border-radius:8px;
+    color:var(--ink);transition:border-color .12s,background .12s,transform .04s;
+  }
+  .sym:hover{border-color:var(--accent);background:var(--accent-weak)}
+  .sym:active{transform:translateY(1px)}
+  .sym:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .sym mjx-container{margin:0!important}
+  .sym .txt{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  /* ── main grid ── */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;
+  }
+  .card-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:11px 15px;border-bottom:1px solid var(--line);
+  }
+  .card-head .label{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:var(--muted);text-transform:uppercase}
+  .card-head .hint{font-size:12px;color:var(--muted)}
+
+  textarea#tex{
+    border:0;resize:vertical;width:100%;min-height:230px;
+    font-family:var(--mono);font-size:15px;line-height:1.7;color:var(--ink);
+    padding:16px;background:transparent;
+  }
+  textarea#tex:focus{outline:none}
+
+  /* preview as graph paper */
+  .preview-pane{
+    min-height:230px;display:flex;align-items:center;justify-content:center;
+    padding:26px 18px;overflow:auto;
+    background:
+      linear-gradient(#eef2f8 1px,transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg,#eef2f8 1px,transparent 1px) 0 0/22px 22px,
+      #fff;
+  }
+  .preview-pane mjx-container{font-size:148%!important}
+  .preview-pane.empty{color:var(--muted);font-size:14px}
+
+  .err{
+    display:none;margin:0 15px 14px;padding:9px 12px;border-radius:8px;
+    background:#fff0f0;color:var(--danger);font-size:12.5px;font-family:var(--mono);
+    border:1px solid #ffd6d6;
+  }
+  .err.show{display:block}
+
+  /* ── controls / export ── */
+  .controls{margin-top:18px;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .controls h2{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:var(--muted);
+    text-transform:uppercase;margin:0 0 13px}
+  .opts{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;margin-bottom:16px}
+  .opt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
+  .opt label{font-weight:600;color:var(--muted)}
+  .opt input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--line);
+    border-radius:7px;background:#fff;cursor:pointer}
+  .opt select{font-family:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);
+    border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+  .opt select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .switch{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .switch button{appearance:none;border:0;background:#fff;cursor:pointer;font-family:inherit;
+    font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 12px}
+  .switch button[aria-pressed="true"]{background:var(--accent-weak);color:var(--accent-ink)}
+
+  .actions{display:flex;flex-wrap:wrap;gap:9px}
+  .btn{appearance:none;cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:600;
+    padding:10px 15px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);
+    display:inline-flex;align-items:center;gap:7px;transition:border-color .12s,background .12s}
+  .btn:hover{border-color:var(--accent);background:var(--accent-weak)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+  .btn svg{width:15px;height:15px}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+    background:var(--ink);color:#fff;font-size:13.5px;font-weight:600;
+    padding:11px 18px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  footer{margin-top:30px;text-align:center}
+  footer .credit{display:flex;align-items:center;justify-content:center;gap:9px;
+    font-size:14px;color:var(--ink);margin-bottom:8px}
+  footer .credit a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    color:var(--accent-ink);background:var(--accent-weak);padding:4px 11px;border-radius:999px;
+    font-weight:700;transition:background .12s,transform .04s}
+  footer .credit a:hover{background:#dde6ff}
+  footer .credit a:active{transform:translateY(1px)}
+  footer .credit a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  footer .credit a svg{width:15px;height:15px}
+  footer .credit span{color:var(--muted)}
+  footer .meta{color:var(--muted);font-size:12px}
+  footer code{font-family:var(--mono);background:#fff;padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="mark">TeX → 수식</span>
+    <h1>LaTeX 수식 변환기</h1>
+    <p>입력하면 바로 렌더링 · 이미지(PNG/SVG)·코드로 내보내기</p>
+  </header>
+
+  <!-- 기호 팔레트 -->
+  <div class="toolbar">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="palettes"></div>
+  </div>
+
+  <!-- 입력 / 미리보기 -->
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <span class="label">LaTeX 입력</span>
+        <span class="hint">$ 없이 수식만 입력</span>
+      </div>
+      <textarea id="tex" spellcheck="false" aria-label="LaTeX 입력"></textarea>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="label">미리보기</span>
+        <span class="hint" id="prevHint">실시간 렌더링</span>
+      </div>
+      <div class="preview-pane empty" id="preview">입력하면 여기에 수식이 나타납니다</div>
+      <div class="err" id="err"></div>
+    </section>
+  </div>
+
+  <!-- 내보내기 -->
+  <div class="controls">
+    <h2>내보내기 옵션</h2>
+    <div class="opts">
+      <div class="opt">
+        <label for="color">글자색</label>
+        <input type="color" id="color" value="#1b2330">
+      </div>
+      <div class="opt">
+        <label>배경</label>
+        <span class="switch" id="bgSwitch">
+          <button data-bg="transparent" aria-pressed="true">투명</button>
+          <button data-bg="white" aria-pressed="false">흰색</button>
+        </span>
+      </div>
+      <div class="opt">
+        <label for="scale">PNG 해상도</label>
+        <select id="scale">
+          <option value="2">2배</option>
+          <option value="4" selected>4배 (고해상도)</option>
+          <option value="8">8배 (초고해상도)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="dlPng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        PNG 다운로드
+      </button>
+      <button class="btn" id="dlSvg">SVG 다운로드</button>
+      <button class="btn" id="cpTex">LaTeX 복사</button>
+      <button class="btn" id="cpImg">이미지 태그 복사</button>
+      <button class="btn" id="cpMml">MathML 복사</button>
+      <button class="btn" id="cpSvg">SVG 코드 복사</button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="credit">
+      <span>© 2026</span>
+      <a href="https://github.com/jaem-in" target="_blank" rel="noopener" aria-label="jaem 의 GitHub 프로필">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <strong>jaem</strong>
+      </a>
+    </div>
+    <div class="meta">
+      MathJax 렌더링 · 브라우저 안에서 전부 처리 (서버 불필요) ·
+      예: <code>x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}</code>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─────────────────────────────  기호 팔레트 정의  ───────────────────────────── */
+/* snippet 안의 ‸ 는 삽입 후 커서가 놓일 위치 */
+const PALETTES = [
+  { name:"자주 쓰기", items:[
+    ["x^{2}","x^{‸}"], ["x_{n}","x_{‸}"], ["\\frac{a}{b}","\\frac{‸}{}"],
+    ["\\sqrt{x}","\\sqrt{‸}"], ["\\sqrt[n]{x}","\\sqrt[‸]{}"],
+    ["\\sum","\\sum_{‸}^{}"], ["\\int","\\int_{‸}^{}"], ["\\lim","\\lim_{‸ \\to }"],
+    ["\\frac{d}{dx}","\\frac{d}{dx}‸"], ["\\infty","\\infty‸"],
+    ["\\pm","\\pm‸"], ["\\cdot","\\cdot‸"], ["\\times","\\times‸"], ["\\div","\\div‸"],
+  ]},
+  { name:"그리스 문자", items:[
+    ["\\alpha","\\alpha‸"],["\\beta","\\beta‸"],["\\gamma","\\gamma‸"],["\\delta","\\delta‸"],
+    ["\\epsilon","\\epsilon‸"],["\\zeta","\\zeta‸"],["\\eta","\\eta‸"],["\\theta","\\theta‸"],
+    ["\\lambda","\\lambda‸"],["\\mu","\\mu‸"],["\\nu","\\nu‸"],["\\xi","\\xi‸"],
+    ["\\pi","\\pi‸"],["\\rho","\\rho‸"],["\\sigma","\\sigma‸"],["\\tau","\\tau‸"],
+    ["\\phi","\\phi‸"],["\\chi","\\chi‸"],["\\psi","\\psi‸"],["\\omega","\\omega‸"],
+    ["\\Gamma","\\Gamma‸"],["\\Delta","\\Delta‸"],["\\Theta","\\Theta‸"],["\\Lambda","\\Lambda‸"],
+    ["\\Sigma","\\Sigma‸"],["\\Phi","\\Phi‸"],["\\Psi","\\Psi‸"],["\\Omega","\\Omega‸"],
+  ]},
+  { name:"큰 연산자", items:[
+    ["\\sum_{i=1}^{n}","\\sum_{i=1}^{n} ‸"], ["\\prod_{i=1}^{n}","\\prod_{i=1}^{n} ‸"],
+    ["\\int_{a}^{b}","\\int_{a}^{b} ‸"], ["\\iint","\\iint ‸"], ["\\oint","\\oint ‸"],
+    ["\\lim_{x \\to 0}","\\lim_{x \\to 0} ‸"], ["\\bigcup","\\bigcup‸"], ["\\bigcap","\\bigcap‸"],
+    ["\\partial","\\partial‸"], ["\\nabla","\\nabla‸"], ["\\oplus","\\oplus‸"], ["\\otimes","\\otimes‸"],
+  ]},
+  { name:"관계", items:[
+    ["=","=‸"],["\\neq","\\neq‸"],["\\leq","\\leq‸"],["\\geq","\\geq‸"],
+    ["<","<‸"],[">",">‸"],["\\ll","\\ll‸"],["\\gg","\\gg‸"],
+    ["\\approx","\\approx‸"],["\\equiv","\\equiv‸"],["\\sim","\\sim‸"],["\\propto","\\propto‸"],
+    ["\\in","\\in‸"],["\\notin","\\notin‸"],["\\subset","\\subset‸"],["\\supseteq","\\supseteq‸"],
+  ]},
+  { name:"화살표", items:[
+    ["\\to","\\to‸"],["\\rightarrow","\\rightarrow‸"],["\\leftarrow","\\leftarrow‸"],
+    ["\\leftrightarrow","\\leftrightarrow‸"],["\\Rightarrow","\\Rightarrow‸"],
+    ["\\Leftarrow","\\Leftarrow‸"],["\\Leftrightarrow","\\Leftrightarrow‸"],["\\mapsto","\\mapsto‸"],
+    ["\\Longrightarrow","\\Longrightarrow‸"],["\\uparrow","\\uparrow‸"],["\\downarrow","\\downarrow‸"],
+  ]},
+  { name:"함수", items:[
+    ["\\sin","\\sin ‸"],["\\cos","\\cos ‸"],["\\tan","\\tan ‸"],["\\log","\\log ‸"],
+    ["\\ln","\\ln ‸"],["\\exp","\\exp ‸"],["\\min","\\min ‸"],["\\max","\\max ‸"],
+    ["\\gcd","\\gcd ‸"],["\\det","\\det ‸"],["\\deg","\\deg ‸"],["\\mod","\\bmod ‸"],
+  ]},
+  { name:"괄호·행렬", items:[
+    ["( )","\\left( ‸ \\right)"], ["[ ]","\\left[ ‸ \\right]"], ["{ }","\\left\\{ ‸ \\right\\}"],
+    ["| |","\\left| ‸ \\right|"], ["\\binom{n}{k}","\\binom{‸}{}"],
+    ["\\overline{x}","\\overline{‸}"], ["\\vec{v}","\\vec{‸}"], ["\\hat{x}","\\hat{‸}"],
+    ["pmatrix","\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}‸"],
+    ["bmatrix","\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}‸"],
+    ["cases","\\begin{cases} a & x>0 \\\\ b & x\\le 0 \\end{cases}‸"],
+  ]},
+];
+
+/* ─────────────────────────────  DOM 참조  ───────────────────────────── */
+const tex = document.getElementById('tex');
+const preview = document.getElementById('preview');
+const prevHint = document.getElementById('prevHint');
+const errBox = document.getElementById('err');
+const colorInput = document.getElementById('color');
+const scaleSel = document.getElementById('scale');
+const toastEl = document.getElementById('toast');
+let bgMode = 'transparent';
+let currentSVG = null;
+let ready = false;
+
+const DEFAULT = "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}";
+
+/* ─────────────────────────────  토스트  ───────────────────────────── */
+let toastTimer;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toastEl.classList.remove('show'),1700);
+}
+
+/* ─────────────────────────────  팔레트 만들기  ───────────────────────────── */
+function buildPalettes(){
+  const tabs = document.getElementById('tabs');
+  const wrap = document.getElementById('palettes');
+  PALETTES.forEach((p,i)=>{
+    const tab = document.createElement('button');
+    tab.className='tab'; tab.textContent=p.name; tab.role='tab';
+    tab.setAttribute('aria-selected', i===0 ? 'true':'false');
+    tab.onclick = ()=>selectTab(i);
+    tabs.appendChild(tab);
+
+    const pal = document.createElement('div');
+    pal.className = 'palette' + (i===0?' active':'');
+    p.items.forEach(([face,snippet])=>{
+      const b = document.createElement('button');
+      b.className='sym'; b.type='button';
+      b.title = snippet.replace('‸','');
+      b.dataset.snippet = snippet;
+      b.dataset.face = face;
+      b.onclick = ()=>insert(snippet);
+      pal.appendChild(b);
+    });
+    wrap.appendChild(pal);
+  });
+}
+function selectTab(idx){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.setAttribute('aria-selected', i===idx?'true':'false'));
+  document.querySelectorAll('.palette').forEach((p,i)=>p.classList.toggle('active', i===idx));
+}
+
+/* 버튼 face 를 MathJax 로 렌더 (수식 형태 표시) */
+function renderButtonFaces(){
+  document.querySelectorAll('.sym').forEach(b=>{
+    const face = b.dataset.face;
+    // 단순 문자/괄호 라벨은 그대로, 명령어는 수식으로
+    const wantsMath = face.includes('\\') || /[\^_{}]/.test(face);
+    if(wantsMath){
+      try{
+        const node = MathJax.tex2svg(face, {display:false});
+        b.innerHTML='';
+        b.appendChild(node.querySelector('svg'));
+      }catch(e){
+        b.innerHTML = '<span class="txt">'+escapeHtml(face)+'</span>';
+      }
+    }else{
+      b.innerHTML = '<span class="txt">'+escapeHtml(face)+'</span>';
+    }
+  });
+}
+function escapeHtml(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+/* ─────────────────────────────  커서 위치에 삽입  ───────────────────────────── */
+function insert(snippet){
+  const s = tex.selectionStart, e = tex.selectionEnd;
+  const caret = snippet.indexOf('‸');
+  const clean = snippet.replace('‸','');
+  const before = tex.value.slice(0,s), after = tex.value.slice(e);
+  tex.value = before + clean + after;
+  const pos = caret>=0 ? s + caret : s + clean.length;
+  tex.focus();
+  tex.setSelectionRange(pos,pos);
+  render();
+}
+
+/* ─────────────────────────────  렌더링  ───────────────────────────── */
+function render(){
+  if(!ready) return;
+  const src = tex.value.trim();
+  if(!src){
+    preview.classList.add('empty');
+    preview.textContent='입력하면 여기에 수식이 나타납니다';
+    currentSVG=null; errBox.classList.remove('show'); return;
+  }
+  preview.classList.remove('empty');
+  const node = MathJax.tex2svg(src, {display:true});
+  const svg = node.querySelector('svg');
+
+  // 오류 감지 (MathJax 는 오류를 빨간 텍스트 SVG 로 렌더)
+  const errEl = node.querySelector('[data-mjx-error]');
+  if(errEl){
+    errBox.textContent = '⚠ ' + (errEl.getAttribute('data-mjx-error') || '수식 문법을 확인하세요');
+    errBox.classList.add('show');
+  }else{
+    errBox.classList.remove('show');
+  }
+
+  svg.style.color = colorInput.value;
+  preview.innerHTML='';
+  preview.appendChild(node);
+  currentSVG = svg;
+}
+
+/* ─────────────────────────────  내보내기용 SVG 만들기  ───────────────────────────── */
+function exportSVG(){
+  if(!currentSVG) return null;
+  const svg = currentSVG.cloneNode(true);
+  const rect = currentSVG.getBoundingClientRect();
+  svg.setAttribute('width', Math.ceil(rect.width));
+  svg.setAttribute('height', Math.ceil(rect.height));
+  svg.style.color = colorInput.value;
+  // currentColor 가 standalone 에서도 먹도록 명시
+  svg.setAttribute('color', colorInput.value);
+  if(!svg.getAttribute('xmlns')) svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  return { svg, w:rect.width, h:rect.height };
+}
+
+function downloadBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* ── PNG ── */
+function downloadPNG(){
+  const out = exportSVG(); if(!out){toast('먼저 수식을 입력하세요');return;}
+  const scale = parseInt(scaleSel.value,10);
+  const xml = new XMLSerializer().serializeToString(out.svg);
+  const src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+  const img = new Image();
+  img.onload = ()=>{
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(out.w*scale);
+    canvas.height = Math.ceil(out.h*scale);
+    const ctx = canvas.getContext('2d');
+    if(bgMode==='white'){ ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    canvas.toBlob(b=>{ downloadBlob(b,'equation.png'); toast('PNG 저장됨'); },'image/png');
+  };
+  img.onerror = ()=>toast('PNG 생성 실패');
+  img.src = src;
+}
+
+/* ── SVG ── */
+function downloadSVG(){
+  const out = exportSVG(); if(!out){toast('먼저 수식을 입력하세요');return;}
+  if(bgMode==='white'){
+    const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('width','100%'); r.setAttribute('height','100%'); r.setAttribute('fill','#fff');
+    out.svg.insertBefore(r, out.svg.firstChild);
+  }
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(out.svg);
+  downloadBlob(new Blob([xml],{type:'image/svg+xml'}),'equation.svg');
+  toast('SVG 저장됨');
+}
+
+/* ── 복사 동작들 ── */
+async function copyText(text, msg){
+  try{ await navigator.clipboard.writeText(text); toast(msg); }
+  catch(e){ toast('복사 실패 (브라우저 권한 확인)'); }
+}
+function copyTex(){
+  const v = tex.value.trim();
+  if(!v){toast('입력된 수식이 없습니다');return;}
+  copyText(v,'LaTeX 복사됨');
+}
+function copyImgTag(){
+  const out = exportSVG(); if(!out){toast('먼저 수식을 입력하세요');return;}
+  const xml = new XMLSerializer().serializeToString(out.svg);
+  const b64 = btoa(unescape(encodeURIComponent(xml)));
+  const tag = `<img src="data:image/svg+xml;base64,${b64}" alt="equation" style="vertical-align:middle">`;
+  copyText(tag,'이미지 태그 복사됨 (어디든 붙여넣기 가능)');
+}
+function copyMathML(){
+  const v = tex.value.trim(); if(!v){toast('입력된 수식이 없습니다');return;}
+  try{
+    const mml = MathJax.tex2mml(v, {display:true});
+    copyText(mml,'MathML 복사됨');
+  }catch(e){ toast('MathML 변환 실패'); }
+}
+function copySVGCode(){
+  const out = exportSVG(); if(!out){toast('먼저 수식을 입력하세요');return;}
+  copyText(new XMLSerializer().serializeToString(out.svg),'SVG 코드 복사됨');
+}
+
+/* ─────────────────────────────  이벤트 바인딩  ───────────────────────────── */
+tex.addEventListener('input', render);
+colorInput.addEventListener('input', render);
+document.getElementById('bgSwitch').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  bgMode = btn.dataset.bg;
+  document.querySelectorAll('#bgSwitch button').forEach(b=>b.setAttribute('aria-pressed', b===btn?'true':'false'));
+});
+document.getElementById('dlPng').onclick = downloadPNG;
+document.getElementById('dlSvg').onclick = downloadSVG;
+document.getElementById('cpTex').onclick = copyTex;
+document.getElementById('cpImg').onclick = copyImgTag;
+document.getElementById('cpMml').onclick = copyMathML;
+document.getElementById('cpSvg').onclick = copySVGCode;
+
+/* Tab 키로 들여쓰기 (편집기 느낌) */
+tex.addEventListener('keydown', e=>{
+  if(e.key==='Tab'){ e.preventDefault(); insert('  '); }
+});
+
+/* ─────────────────────────────  시작  ───────────────────────────── */
+buildPalettes();
+MathJax.startup.promise.then(()=>{
+  ready = true;
+  const sheet = MathJax.svgStylesheet();
+  document.head.appendChild(sheet);
+  renderButtonFaces();
+  tex.value = DEFAULT;
+  render();
+});
+</script>
+</body>
+</html>
